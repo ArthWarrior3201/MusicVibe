@@ -49,3 +49,17 @@ cd ~/mv-site && python3 -m http.server 8000
 ```
 
 Then open http://localhost:8000/MusicVibe/ (add `http://localhost:8000/MusicVibe/auth.html**` to Supabase → Authentication → URL Configuration → Redirect URLs).
+
+## Supabase sleep prevention
+
+Free Supabase projects pause after about a week without activity.
+`.github/workflows/sleep-prevention.yml` runs `tools/sleep-prevention.js` every 5 minutes:
+it checks whether Supabase is online, and once a day signs in as a hidden system account
+(**SupabaseSleepPreventionSystem**, a normal user with no artist profile, so it never shows up
+on MusicVibe or in ProArtists' collaborator search), uploads a generated 2 MB MP3 through the
+API and cancels it before it's saved (nothing is stored).
+
+Setup: create the account on MusicVibe (sign up, verify the code, display name
+`SupabaseSleepPreventionSystem`, **don't** create an artist profile), then add repo secrets
+`MV_SYSTEM_EMAIL` and `MV_SYSTEM_PASSWORD` (Settings → Secrets and variables → Actions).
+Check it under **Actions → Supabase sleep prevention** (or press **Run workflow**).

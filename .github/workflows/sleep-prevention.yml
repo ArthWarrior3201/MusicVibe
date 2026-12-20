@@ -1,0 +1,42 @@
+name: Supabase sleep prevention
+
+# Every 5 minutes: is Supabase online? Once a day while it is: a hidden heartbeat
+# upload so the free project never gets paused for inactivity. See tools/sleep-prevention.js.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch: # "Run workflow" button for a manual test
+
+permissions:
+  contents: read
+  actions: write # only to keep this schedule switched on (see last step)
+
+concurrency:
+  group: sleep-prevention
+  cancel-in-progress: false
+
+jobs:
+  heartbeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - name: Make sure FFmpeg is there (for the daily MP3)
+        run: command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null)
+      - name: Check Supabase / send today's heartbeat
+        env:
+          MV_SYSTEM_EMAIL: ${{ secrets.MV_SYSTEM_EMAIL }}
+          MV_SYSTEM_PASSWORD: ${{ secrets.MV_SYSTEM_PASSWORD }}
+        run: node tools/sleep-prevention.js
+      # GitHub switches off scheduled workflows in public repos after 60 days without
+      # commits. Re-enabling it once a week (Mondays ~00:00 UTC) resets that timer.
+      - name: Keep this schedule enabled
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(date -u +%u%H)" = "100" ] && [ "$(date -u +%M)" -lt 5 ]; then
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/sleep-prevention.yml/enable" && echo "Schedule kept on."
+          fi
